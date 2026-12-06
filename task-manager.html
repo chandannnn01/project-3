@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Task Manager | Chandan</title>
+  <meta name="description" content="A simple, accessible task manager. Add, edit, complete and delete tasks. Your tasks are saved in your browser.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b4fd0'/%3E%3C/svg%3E">
+
+  <style>
+    /* ---------- Theme tokens (follows the OS light/dark setting) ---------- */
+    :root {
+      --bg: #f3f6fa;
+      --surface: #ffffff;
+      --text: #0f1b2d;
+      --muted: #44536a;
+      --accent: #0b4fd0;
+      --accent-text: #ffffff;
+      --border: #8795a8;
+      --soft-border: #d3dbe6;
+      --danger: #b00020;
+      --done: #4a5a70;
+      --focus: #0f1b2d;
+      --focus-ring: #ffbf47;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0e1420;
+        --surface: #172033;
+        --text: #e8edf5;
+        --muted: #b4c0d3;
+        --accent: #8fb4ff;
+        --accent-text: #0e1420;
+        --border: #8a99b0;
+        --soft-border: #2b3850;
+        --danger: #ff9aa8;
+        --done: #a7b4c8;
+        --focus: #ffffff;
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6;
+      color: var(--text);
+      background: var(--bg);
+    }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 5px var(--focus-ring); }
+
+    .skip-link { position: absolute; left: 1rem; top: -4rem; background: var(--accent); color: var(--accent-text); padding: .6rem 1rem; border-radius: 6px; z-index: 10; }
+    .skip-link:focus { top: 1rem; }
+
+    /* ---------- Layout (Grid for the page, Flexbox for components) ---------- */
+    .app { display: grid; grid-template-rows: auto 1fr auto; min-height: 100vh; }
+    .container { width: 100%; max-width: 42rem; margin-inline: auto; padding-inline: 1rem; }
+    header { padding-block: 1.5rem 1rem; }
+    h1 { margin: 0 0 .25rem; font-size: clamp(1.75rem, 5vw, 2.5rem); line-height: 1.2; }
+    .subtitle { margin: 0; color: var(--muted); }
+
+    .panel { background: var(--surface); border: 1px solid var(--soft-border); border-radius: 12px; padding: 1rem; }
+
+    /* Add form */
+    .add-form { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .add-form .field { flex: 1 1 14rem; }
+    label.visually-hidden, .visually-hidden {
+      position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    input[type="text"] {
+      width: 100%; min-height: 44px; padding: 0 .75rem; font: inherit;
+      color: var(--text); background: var(--bg);
+      border: 2px solid var(--border); border-radius: 8px;
+    }
+    .error { color: var(--danger); font-weight: 600; margin: .4rem 0 0; min-height: 1.4em; }
+
+    .btn {
+      min-height: 44px; padding: 0 1.1rem; font: inherit; font-weight: 700; cursor: pointer;
+      color: var(--accent); background: transparent;
+      border: 2px solid var(--accent); border-radius: 8px;
+    }
+    .btn:hover { background: var(--bg); }
+    .btn-primary { color: var(--accent-text); background: var(--accent); }
+    .btn-primary:hover { background: var(--accent); filter: brightness(.92); }
+    .btn-danger { color: var(--danger); border-color: var(--danger); }
+    .btn-small { min-height: 40px; padding: 0 .8rem; font-size: .95rem; }
+
+    /* Toolbar: filters + counter */
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-block: 1rem; }
+    .filters { display: flex; gap: .4rem; flex-wrap: wrap; }
+    .filters .btn[aria-pressed="true"] { color: var(--accent-text); background: var(--accent); }
+    .count { margin: 0; color: var(--muted); font-weight: 600; }
+
+    /* Task list */
+    .task-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+    .task { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+    .task-check { width: 1.5rem; height: 1.5rem; flex: none; accent-color: var(--accent); cursor: pointer; }
+    .task-text { flex: 1 1 10rem; margin: 0; overflow-wrap: anywhere; }
+    .task.is-done .task-text { text-decoration: line-through; color: var(--done); }
+    .task-actions { display: flex; gap: .4rem; }
+    .edit-input { flex: 1 1 10rem; }
+
+    .empty { text-align: center; color: var(--muted); padding: 1.5rem 1rem; margin: 0; }
+    .footer-actions { display: flex; justify-content: flex-end; margin-top: 1rem; }
+
+    footer { padding-block: 1.5rem; color: var(--muted); font-size: .95rem; }
+    footer p { margin: 0; }
+
+    @media (min-width: 37.5em) {
+      .container { padding-inline: 1.5rem; }
+      .panel { padding: 1.5rem; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header>
+      <div class="container">
+        <h1>Task Manager</h1>
+        <p class="subtitle">Add, edit, complete and delete tasks. Everything is saved in your browser.</p>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <div class="container">
+        <section class="panel" aria-labelledby="add-heading">
+          <h2 id="add-heading" class="visually-hidden">Add a task</h2>
+          <form id="add-form" class="add-form" novalidate>
+            <div class="field">
+              <label for="new-task" class="visually-hidden">New task</label>
+              <input type="text" id="new-task" name="task" placeholder="What needs to be done?" autocomplete="off" maxlength="200" aria-describedby="add-error">
+            </div>
+            <button type="submit" class="btn btn-primary">Add task</button>
+          </form>
+          <p class="error" id="add-error"></p>
+        </section>
+
+        <section aria-labelledby="list-heading">
+          <h2 id="list-heading" class="visually-hidden">Your tasks</h2>
+
+          <div class="toolbar">
+            <div class="filters" id="filters" role="group" aria-label="Filter tasks">
+              <button type="button" class="btn btn-small" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="btn btn-small" data-filter="active" aria-pressed="false">Active</button>
+              <button type="button" class="btn btn-small" data-filter="completed" aria-pressed="false">Completed</button>
+            </div>
+            <p class="count" id="count" aria-live="polite"></p>
+          </div>
+
+          <div class="panel">
+            <ul class="task-list" id="task-list"></ul>
+            <p class="empty" id="empty" hidden></p>
+            <div class="footer-actions">
+              <button type="button" class="btn btn-danger btn-small" id="clear-completed">Clear completed</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Screen reader announcements (add, delete, complete, etc.) -->
+        <p class="visually-hidden" id="announcer" role="status" aria-live="polite"></p>
+      </div>
+    </main>
+
+    <footer>
+      <div class="container">
+        <p>Built by Chandan. Tasks are stored only in this browser using localStorage.</p>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'taskManager.v1';
+
+      /* ================= STATE (single source of truth) ================= */
+      var state = {
+        tasks: [],          // { id, text, completed }
+        filter: 'all',      // 'all' | 'active' | 'completed'
+        editingId: null     // id of the task currently being edited
+      };
+
+      /* ================= PERSISTENCE (localStorage) ================= */
+      function load() {
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          var data = JSON.parse(raw);
+          if (data && Array.isArray(data.tasks)) {
+            state.tasks = data.tasks.filter(function (t) {
+              return t && typeof t.id === 'string' && typeof t.text === 'string';
+            }).map(function (t) {
+              return { id: t.id, text: t.text, completed: !!t.completed };
+            });
+          }
+          if (data && ['all', 'active', 'completed'].indexOf(data.filter) !== -1) {
+            state.filter = data.filter;
+          }
+        } catch (e) {
+          /* corrupt data or storage blocked: start with an empty list */
+        }
+      }
+      function save() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks: state.tasks, filter: state.filter }));
+        } catch (e) {
+          announce('Could not save. Your browser may be blocking storage.');
+        }
+      }
+
+      /* ================= DOM REFERENCES ================= */
+      var addForm = document.getElementById('add-form');
+      var newTask = document.getElementById('new-task');
+      var addError = document.getElementById('add-error');
+      var list = document.getElementById('task-list');
+      var empty = document.getElementById('empty');
+      var count = document.getElementById('count');
+      var filters = document.getElementById('filters');
+      var clearBtn = document.getElementById('clear-completed');
+      var announcer = document.getElementById('announcer');
+
+      function announce(msg) {
+        announcer.textContent = '';
+        window.setTimeout(function () { announcer.textContent = msg; }, 50);
+      }
+
+      /* ================= CRUD OPERATIONS (change state, then render) ================= */
+      function createId() {
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      }
+      function addTask(text) {                       // CREATE
+        state.tasks.push({ id: createId(), text: text, completed: false });
+      }
+      function findTask(id) {                        // READ
+        return state.tasks.find(function (t) { return t.id === id; });
+      }
+      function updateTask(id, changes) {             // UPDATE
+        var t = findTask(id);
+        if (t) Object.assign(t, changes);
+      }
+      function deleteTask(id) {                      // DELETE
+        state.tasks = state.tasks.filter(function (t) { return t.id !== id; });
+      }
+
+      /* ================= FILTERING ================= */
+      function visibleTasks() {
+        return state.tasks.filter(function (t) {
+          if (state.filter === 'active') return !t.completed;
+          if (state.filter === 'completed') return t.completed;
+          return true;
+        });
+      }
+
+      /* ================= DOM BUILDERS (dynamic elements) ================= */
+      function el(tag, props, children) {
+        var node = document.createElement(tag);
+        Object.keys(props || {}).forEach(function (k) {
+          if (k === 'text') node.textContent = props[k];      // textContent keeps user input safe from HTML injection
+          else if (k === 'dataset') Object.assign(node.dataset, props[k]);
+          else if (k in node) node[k] = props[k];
+          else node.setAttribute(k, props[k]);
+        });
+        (children || []).forEach(function (c) { node.appendChild(c); });
+        return node;
+      }
+
+      function buildTask(task) {
+        var li = el('li', { className: 'task panel' + (task.completed ? ' is-done' : ''), dataset: { id: task.id } });
+
+        var checkbox = el('input', {
+          type: 'checkbox',
+          className: 'task-check',
+          checked: task.completed,
+          id: 'check-' + task.id,
+          dataset: { action: 'toggle' },
+          'aria-label': 'Mark "' + task.text + '" as ' + (task.completed ? 'not completed' : 'completed')
+        });
+        li.appendChild(checkbox);
+
+        if (state.editingId === task.id) {
+          li.appendChild(el('label', { htmlFor: 'edit-' + task.id, className: 'visually-hidden', text: 'Edit task' }));
+          li.appendChild(el('input', {
+            type: 'text', id: 'edit-' + task.id, className: 'edit-input',
+            value: task.text, maxLength: 200, dataset: { role: 'edit-input' }
+          }));
+          li.appendChild(el('div', { className: 'task-actions' }, [
+            el('button', { type: 'button', className: 'btn btn-primary btn-small', text: 'Save', dataset: { action: 'save' } }),
+            el('button', { type: 'button', className: 'btn btn-small', text: 'Cancel', dataset: { action: 'cancel' } })
+          ]));
+        } else {
+          li.appendChild(el('p', { className: 'task-text', text: task.text }));
+          li.appendChild(el('div', { className: 'task-actions' }, [
+            el('button', { type: 'button', className: 'btn btn-small', text: 'Edit', dataset: { action: 'edit' }, 'aria-label': 'Edit "' + task.text + '"' }),
+            el('button', { type: 'button', className: 'btn btn-danger btn-small', text: 'Delete', dataset: { action: 'delete' }, 'aria-label': 'Delete "' + task.text + '"' })
+          ]));
+        }
+        return li;
+      }
+
+      /* ================= RENDER (UI is a function of state) ================= */
+      function render() {
+        var shown = visibleTasks();
+
+        list.textContent = '';
+        var frag = document.createDocumentFragment();
+        shown.forEach(function (t) { frag.appendChild(buildTask(t)); });
+        list.appendChild(frag);
+
+        // Empty-state message depends on filter and whether any tasks exist
+        var msg = '';
+        if (shown.length === 0) {
+          if (state.tasks.length === 0) msg = 'No tasks yet. Add your first task above.';
+          else if (state.filter === 'active') msg = 'No active tasks. Nice work!';
+          else if (state.filter === 'completed') msg = 'No completed tasks yet.';
+        }
+        empty.textContent = msg;
+        empty.hidden = !msg;
+        list.hidden = shown.length === 0;
+
+        // Counter and filter buttons
+        var remaining = state.tasks.filter(function (t) { return !t.completed; }).length;
+        count.textContent = remaining + (remaining === 1 ? ' task left' : ' tasks left');
+        filters.querySelectorAll('[data-filter]').forEach(function (b) {
+          b.setAttribute('aria-pressed', String(b.dataset.filter === state.filter));
+        });
+        clearBtn.disabled = !state.tasks.some(function (t) { return t.completed; });
+        clearBtn.style.opacity = clearBtn.disabled ? '.5' : '1';
+
+        // Focus the edit field when entering edit mode
+        if (state.editingId) {
+          var input = list.querySelector('[data-role="edit-input"]');
+          if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+        }
+      }
+
+      function commit() { save(); render(); }
+
+      /* ================= EVENT LISTENERS ================= */
+
+      // CREATE: submit the add form
+      addForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var text = newTask.value.trim();
+        if (!text) {
+          addError.textContent = 'Enter a task before adding it.';
+          newTask.setAttribute('aria-invalid', 'true');
+          newTask.focus();
+          return;
+        }
+        addError.textContent = '';
+        newTask.removeAttribute('aria-invalid');
+        addTask(text);
+        newTask.value = '';
+        // Make sure the new task is visible even if "Completed" filter is on
+        if (state.filter === 'completed') state.filter = 'all';
+        commit();
+        announce('Task added: ' + text);
+        newTask.focus();
+      });
+
+      // Delegated CLICK listener: one listener handles every task button
+      list.addEventListener('click', function (e) {
+        var target = e.target.closest('[data-action]');
+        if (!target || target.dataset.action === 'toggle') return;
+        var li = target.closest('li[data-id]');
+        if (!li) return;
+        var id = li.dataset.id;
+        var task = findTask(id);
+        if (!task) return;
+
+        switch (target.dataset.action) {
+          case 'edit':
+            state.editingId = id;
+            render();
+            break;
+          case 'cancel':
+            state.editingId = null;
+            render();
+            var editBtn = list.querySelector('li[data-id="' + id + '"] [data-action="edit"]');
+            if (editBtn) editBtn.focus();
+            break;
+          case 'save':
+            saveEdit(li, id);
+            break;
+          case 'delete':
+            deleteTask(id);
+            commit();
+            announce('Task deleted: ' + task.text);
+            newTask.focus();
+            break;
+        }
+      });
+
+      // Delegated CHANGE listener: checkbox toggles completion
+      list.addEventListener('change', function (e) {
+        var box = e.target.closest('[data-action="toggle"]');
+        if (!box) return;
+        var li = box.closest('li[data-id]');
+        var task = findTask(li.dataset.id);
+        if (!task) return;
+        updateTask(task.id, { completed: box.checked });
+        commit();
+        announce('Task marked as ' + (box.checked ? 'completed' : 'active') + ': ' + task.text);
+        var again = list.querySelector('li[data-id="' + task.id + '"] [data-action="toggle"]');
+        if (again) again.focus();
+      });
+
+      // Delegated KEYDOWN listener: Enter saves, Escape cancels while editing
+      list.addEventListener('keydown', function (e) {
+        var input = e.target.closest('[data-role="edit-input"]');
+        if (!input) return;
+        var li = input.closest('li[data-id]');
+        if (e.key === 'Enter') { e.preventDefault(); saveEdit(li, li.dataset.id); }
+        if (e.key === 'Escape') {
+          state.editingId = null;
+          render();
+          var editBtn = list.querySelector('li[data-id="' + li.dataset.id + '"] [data-action="edit"]');
+          if (editBtn) editBtn.focus();
+        }
+      });
+
+      function saveEdit(li, id) {
+        var input = li.querySelector('[data-role="edit-input"]');
+        var text = input.value.trim();
+        if (!text) {
+          input.setAttribute('aria-invalid', 'true');
+          announce('A task cannot be empty.');
+          input.focus();
+          return;
+        }
+        updateTask(id, { text: text });
+        state.editingId = null;
+        commit();
+        announce('Task updated: ' + text);
+        var editBtn = list.querySelector('li[data-id="' + id + '"] [data-action="edit"]');
+        if (editBtn) editBtn.focus();
+      }
+
+      // Delegated CLICK listener for filter buttons
+      filters.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-filter]');
+        if (!btn) return;
+        state.filter = btn.dataset.filter;
+        state.editingId = null;
+        commit();
+        announce('Showing ' + state.filter + ' tasks');
+      });
+
+      // DELETE (bulk): clear all completed
+      clearBtn.addEventListener('click', function () {
+        var n = state.tasks.filter(function (t) { return t.completed; }).length;
+        state.tasks = state.tasks.filter(function (t) { return !t.completed; });
+        commit();
+        announce(n + (n === 1 ? ' completed task removed' : ' completed tasks removed'));
+        newTask.focus();
+      });
+
+      // Keep multiple open tabs in sync
+      window.addEventListener('storage', function (e) {
+        if (e.key === STORAGE_KEY) { load(); render(); }
+      });
+
+      /* ================= INIT ================= */
+      load();
+      render();
+    })();
+  </script>
+</body>
+</html>
